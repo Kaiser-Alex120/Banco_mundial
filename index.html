@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Bank · Data Extractor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --ink:      #0c0f1a;
+  --ink2:     #141828;
+  --ink3:     #1c2235;
+  --ink4:     #232b42;
+  --ink5:     #2c3655;
+  --wire:     rgba(255,255,255,.07);
+  --wire2:    rgba(255,255,255,.12);
+  --wire3:    rgba(255,255,255,.20);
+  --gold:     #e8c96d;
+  --gold2:    #f0d98a;
+  --gold3:    #c8a84b;
+  --teal:     #3ddbbe;
+  --teal2:    #28bfa3;
+  --sky:      #5ba3f5;
+  --rose:     #f07070;
+  --lavender: #9b8cf9;
+  --text:     #eef1f8;
+  --text2:    #9aa5c0;
+  --text3:    #5a6480;
+  --font-h:   'Syne', sans-serif;
+  --font-b:   'Space Grotesk', sans-serif;
+  --font-m:   'JetBrains Mono', monospace;
+  --r:        10px;
+  --r2:       16px;
+  --r3:       22px;
+}
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--font-b);
+  font-size: 14px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+::-webkit-scrollbar { width:5px; }
+::-webkit-scrollbar-track { background:var(--ink2); }
+::-webkit-scrollbar-thumb { background:var(--ink5); border-radius:10px; }
+body::after {
+  content:'';
+  position:fixed; inset:0; z-index:999; pointer-events:none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity:.35;
+}
+
+/* HEADER */
+.header {
+  display: flex; align-items: center; gap: 20px;
+  padding: 18px 32px;
+  background: var(--ink2);
+  border-bottom: 1px solid var(--wire);
+  position: sticky; top:0; z-index:200;
+  backdrop-filter: blur(20px);
+}
+.logo {
+  font-family: var(--font-h);
+  font-size: 20px; font-weight: 800;
+  color: var(--gold); letter-spacing: -0.5px;
+  display: flex; align-items: center; gap: 10px;
+}
+.logo-globe {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--gold3), var(--gold));
+  border-radius: 50%;
+  display: flex; align-items:center; justify-content:center;
+  flex-shrink:0;
+}
+/* SVG globe icon replacing emoji */
+.logo-globe svg { width:18px; height:18px; }
+.logo-sub { color: var(--text3); font-family: var(--font-m); font-size:11px; font-weight:400; }
+.header-pill {
+  background: rgba(232,201,109,.10);
+  border: 1px solid rgba(232,201,109,.25);
+  color: var(--gold);
+  font-family: var(--font-m); font-size:10px;
+  padding: 4px 12px; border-radius: 20px; letter-spacing:.8px;
+}
+.header-status {
+  margin-left:auto; display: flex; align-items:center; gap:8px;
+  font-size:12px; color:var(--text3); font-family: var(--font-m);
+}
+.pulse-dot {
+  width:7px; height:7px; border-radius:50%;
+  background:var(--teal);
+  animation: pulse-anim 2s ease-in-out infinite;
+}
+@keyframes pulse-anim {
+  0%,100% { opacity:1; box-shadow:0 0 0 0 rgba(61,219,190,.5); }
+  50%      { opacity:.7; box-shadow:0 0 0 6px rgba(61,219,190,0); }
+}
+
+/* TOOLBAR */
+.toolbar {
+  background: var(--ink2); border-bottom: 1px solid var(--wire);
+  padding: 12px 32px;
+  display: flex; align-items:center; gap: 16px; flex-wrap:wrap;
+}
+.toolbar-section { display:flex; align-items:center; gap:8px; }
+.toolbar-label {
+  font-family: var(--font-m); font-size:10px; color:var(--text3);
+  text-transform:uppercase; letter-spacing:1.2px; white-space:nowrap;
+}
+.divider { width:1px; height:28px; background:var(--wire2); }
+.pill {
+  background: var(--ink4); border: 1px solid var(--wire2);
+  color: var(--text2); font-family: var(--font-m); font-size:11px;
+  padding:5px 14px; border-radius:20px; cursor:pointer;
+  transition: all .18s; white-space:nowrap; outline:none;
+}
+.pill:hover { border-color:var(--gold3); color:var(--gold); }
+.pill.active { background:rgba(232,201,109,.15); border-color:var(--gold); color:var(--gold); }
+.styled-select {
+  background: var(--ink4); border: 1px solid var(--wire2); border-radius: var(--r);
+  color: var(--text); font-family: var(--font-b); font-size:13px;
+  padding:7px 32px 7px 12px; outline:none; appearance:none; -webkit-appearance:none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' fill='none'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235a6480' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position: right 10px center;
+  cursor:pointer; transition:border-color .18s; min-width:140px;
+}
+.styled-select:focus, .styled-select:hover { border-color:var(--gold3); }
+.styled-input {
+  background: var(--ink4); border: 1px solid var(--wire2); border-radius: var(--r);
+  color: var(--text); font-family: var(--font-m); font-size:12px;
+  padding:7px 12px; outline:none; transition: border-color .18s;
+}
+.styled-input:focus { border-color:var(--gold3); }
+.styled-input::placeholder { color:var(--text3); }
+.btn-primary {
+  background: linear-gradient(135deg, var(--gold3), var(--gold));
+  color: #0c0f1a; border:none; border-radius: var(--r);
+  padding: 8px 20px; font-family: var(--font-h); font-size:12px;
+  font-weight:700; cursor:pointer; transition: all .2s;
+  white-space:nowrap; letter-spacing:.3px;
+  display:flex; align-items:center; gap:7px;
+}
+.btn-primary:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(232,201,109,.25); }
+.btn-primary:active { transform:translateY(0); }
+.btn-ghost {
+  background: transparent; border: 1px solid var(--wire2); color: var(--text2);
+  border-radius: var(--r); padding: 7px 16px;
+  font-family: var(--font-b); font-size:12px;
+  cursor:pointer; transition: all .18s; white-space:nowrap;
+}
+.btn-ghost:hover { border-color:var(--wire3); color:var(--text); }
+.btn-ghost.danger:hover { border-color:var(--rose); color:var(--rose); }
+
+/* LAYOUT */
+.layout { display:flex; min-height:calc(100vh - 105px); }
+
+/* SIDEBAR */
+.sidebar {
+  width:240px; min-width:200px; flex-shrink:0;
+  background: var(--ink2); border-right: 1px solid var(--wire);
+  display:flex; flex-direction:column; overflow-y:auto;
+}
+.sidebar-group { border-bottom: 1px solid var(--wire); padding-bottom:8px; }
+.sidebar-heading {
+  padding:16px 18px 8px; font-family: var(--font-m);
+  font-size:9px; color:var(--text3);
+  text-transform:uppercase; letter-spacing:1.8px;
+}
+.sidebar-item {
+  display:flex; align-items:center; gap:10px;
+  padding:9px 18px; cursor:pointer; color:var(--text2);
+  font-size:13px; font-weight:500; transition: all .16s;
+  border-left: 2px solid transparent; position:relative;
+}
+.sidebar-item:hover { color:var(--text); background:rgba(255,255,255,.03); }
+.sidebar-item.active { color:var(--gold); background:rgba(232,201,109,.06); border-left-color:var(--gold); }
+.sidebar-icon { width:22px; text-align:center; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+.sidebar-icon svg { width:14px; height:14px; }
+.sidebar-count {
+  margin-left:auto; font-family:var(--font-m); font-size:9px;
+  color:var(--text3); background:var(--ink4); padding:2px 6px; border-radius:6px;
+}
+
+/* MAIN */
+.main { flex:1; overflow:auto; display:flex; flex-direction:column; }
+
+/* COUNTRY BAR */
+.country-bar {
+  background: var(--ink3); border-bottom: 1px solid var(--wire);
+  padding: 14px 28px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+}
+.country-chips { display:flex; flex-wrap:wrap; gap:6px; flex:1; }
+.country-chip {
+  display:flex; align-items:center; gap:6px;
+  background: var(--ink4); border: 1px solid var(--wire2);
+  border-radius:20px; padding:4px 12px;
+  font-size:12px; color:var(--text2); cursor:pointer;
+  transition: all .16s; user-select:none;
+}
+.country-chip:hover { border-color:var(--teal2); color:var(--teal); }
+.country-chip.selected { background:rgba(61,219,190,.12); border-color:var(--teal2); color:var(--teal); }
+.country-chip .flag { font-size:14px; }
+.country-chip .remove {
+  width:14px; height:14px; border-radius:50%;
+  background:rgba(255,255,255,.1);
+  display:flex; align-items:center; justify-content:center;
+  font-size:9px; line-height:1; transition: background .15s;
+}
+.country-chip.selected .remove:hover { background:var(--rose); color:#fff; }
+
+/* CONTENT */
+.content { padding:24px 28px 80px; }
+.search-row { display:flex; gap:10px; margin-bottom:20px; align-items:center; flex-wrap:wrap; }
+.search-wrap { flex:1; min-width:220px; position:relative; }
+.search-wrap svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text3); }
+.search-input {
+  width:100%; background: var(--ink3); border: 1px solid var(--wire2);
+  border-radius: var(--r2); color: var(--text); font-family: var(--font-b);
+  font-size:13px; padding:10px 14px 10px 40px; outline:none; transition: border-color .18s;
+}
+.search-input:focus { border-color:var(--gold3); }
+.search-input::placeholder { color:var(--text3); }
+
+/* CUSTOM BAR */
+.custom-bar {
+  background: var(--ink3); border: 1px solid var(--wire2); border-radius: var(--r2);
+  padding: 14px 18px; display:flex; align-items:center; gap:10px;
+  margin-bottom:24px; flex-wrap:wrap;
+}
+.custom-bar-label {
+  font-family: var(--font-m); font-size:10px; color:var(--gold);
+  text-transform:uppercase; letter-spacing:1px; white-space:nowrap;
+}
+
+/* INDICATORS GRID */
+.grid-label {
+  font-family:var(--font-h); font-size:13px; font-weight:700;
+  color:var(--text2); text-transform:uppercase; letter-spacing:1px;
+  margin-bottom:14px; display:flex; align-items:center; gap:10px;
+}
+.grid-label::after { content:''; flex:1; height:1px; background: var(--wire); }
+.indicators-grid {
+  display:grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap:12px; margin-bottom:32px;
+}
+.ind-card {
+  background: var(--ink3); border: 1px solid var(--wire);
+  border-radius: var(--r2); overflow:hidden; transition: all .2s; cursor:default;
+}
+.ind-card:hover { border-color:var(--wire3); transform:translateY(-2px); }
+.ind-card-top { padding:14px 16px 12px; display:flex; align-items:flex-start; gap:12px; }
+.ind-badge {
+  width:38px; height:38px; border-radius:10px;
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0;
+}
+.ind-badge svg { width:18px; height:18px; }
+.ind-info { flex:1; min-width:0; }
+.ind-name {
+  font-family:var(--font-h); font-size:13px; font-weight:700; color:var(--text);
+  margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.ind-code { font-family:var(--font-m); font-size:10px; color:var(--sky); letter-spacing:.4px; }
+.ind-desc {
+  font-size:11px; color:var(--text3); margin-top:3px; line-height:1.4;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.ind-footer { padding:8px 16px; border-top:1px solid var(--wire); display:flex; align-items:center; gap:8px; }
+.ind-unit {
+  font-family:var(--font-m); font-size:9px; color:var(--text3);
+  background:var(--ink4); padding:2px 7px; border-radius:4px;
+  flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.fetch-btn {
+  background:transparent; border:1px solid var(--wire2); color:var(--text3);
+  font-family:var(--font-m); font-size:10px; font-weight:600;
+  padding:5px 14px; border-radius:20px; cursor:pointer;
+  transition:all .18s; white-space:nowrap; letter-spacing:.4px;
+}
+.fetch-btn:hover { border-color:var(--gold3); color:var(--gold); }
+.fetch-btn.loading { border-color:var(--gold); color:var(--gold); }
+.fetch-btn.done { border-color:var(--teal); color:var(--teal); background:rgba(61,219,190,.08); }
+.fetch-btn.err { border-color:var(--rose); color:var(--rose); }
+.spin { display:inline-block; animation:spin .7s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* RESULTS */
+.results-section { margin-top:8px; }
+.results-header-row { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+.results-title { font-family:var(--font-h); font-size:18px; font-weight:800; color:var(--text); }
+.results-badge {
+  background:rgba(61,219,190,.12); border:1px solid rgba(61,219,190,.25);
+  color:var(--teal); font-family:var(--font-m); font-size:11px;
+  padding:3px 10px; border-radius:20px;
+}
+.result-card {
+  background:var(--ink2); border:1px solid var(--wire);
+  border-radius:var(--r3); overflow:hidden;
+  margin-bottom:20px; animation: slideUp .3s ease;
+}
+@keyframes slideUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+.result-head {
+  padding:16px 20px; border-bottom:1px solid var(--wire);
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  background: linear-gradient(90deg, var(--ink3), var(--ink2));
+}
+.result-tag {
+  font-family:var(--font-m); font-size:12px; font-weight:600;
+  color:var(--gold); background:rgba(232,201,109,.10);
+  border:1px solid rgba(232,201,109,.2); padding:4px 12px; border-radius:6px;
+}
+.result-name { font-size:13px; color:var(--text2); }
+.result-country-tag {
+  background:rgba(91,163,245,.1); border:1px solid rgba(91,163,245,.2);
+  color:var(--sky); font-family:var(--font-m); font-size:10px;
+  padding:3px 10px; border-radius:4px;
+}
+.result-actions { margin-left:auto; display:flex; gap:6px; }
+
+/* STATS ROW */
+.stats-row {
+  display:grid; grid-template-columns:repeat(5,1fr);
+  gap:1px; background:var(--wire); border-bottom:1px solid var(--wire);
+}
+.stat-box { background:var(--ink2); padding:14px 16px; }
+.stat-lbl {
+  font-family:var(--font-m); font-size:9px; color:var(--text3);
+  text-transform:uppercase; letter-spacing:1px; margin-bottom:5px;
+}
+.stat-val { font-family:var(--font-m); font-size:17px; font-weight:600; color:var(--text); line-height:1; }
+.stat-sub { font-size:10px; color:var(--text3); margin-top:3px; font-family:var(--font-m); }
+.up { color:var(--teal) !important; }
+.dn { color:var(--rose) !important; }
+
+/* CHART TABS */
+.c-tabs { display:flex; border-bottom:1px solid var(--wire); padding:0 20px; background:var(--ink2); }
+.c-tab {
+  padding:8px 14px; font-family:var(--font-m); font-size:10px;
+  color:var(--text3); cursor:pointer; border-bottom:2px solid transparent;
+  transition:all .14s; letter-spacing:.5px; white-space:nowrap;
+  display:flex; align-items:center; gap:6px;
+}
+.c-tab:hover { color:var(--text); }
+.c-tab.on { color:var(--gold); border-bottom-color:var(--gold); }
+.c-tab svg { width:10px; height:10px; flex-shrink:0; }
+
+/* CHART */
+.chart-area { padding:20px; height:320px; position:relative; }
+
+/* TABLE */
+.table-wrap { max-height:320px; overflow-y:auto; display:none; }
+.table-wrap.show { display:block; }
+.data-table { width:100%; border-collapse:collapse; font-size:12px; }
+.data-table thead th {
+  background:var(--ink3); color:var(--text3); font-family:var(--font-m);
+  font-size:9px; text-transform:uppercase; letter-spacing:1.2px;
+  padding:9px 16px; text-align:left; position:sticky; top:0;
+  border-bottom:1px solid var(--wire2);
+}
+.data-table tbody td { padding:7px 16px; border-bottom:1px solid rgba(255,255,255,.04); color:var(--text2); }
+.data-table tbody tr:hover td { background:var(--ink3); }
+.td-date { font-family:var(--font-m); color:var(--text3); font-size:11px; }
+.td-val  { font-family:var(--font-m); font-weight:600; color:var(--text); }
+.td-chg  { font-family:var(--font-m); font-size:11px; }
+
+/* ═══ STATISTICS SECTION ═══ */
+.stats-section {
+  display:none;
+  background:var(--ink2); border:1px solid var(--wire2);
+  border-radius:var(--r3); overflow:hidden;
+  margin-top:24px; animation: slideUp .3s ease;
+}
+.stats-section::before {
+  content:''; display:block; height:2px;
+  background:linear-gradient(90deg, var(--gold3), var(--teal), var(--sky));
+}
+.stats-hdr {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  padding:16px 20px; border-bottom:1px solid var(--wire);
+  background:linear-gradient(90deg,var(--ink3),var(--ink2));
+}
+.stats-hdr-title {
+  font-family:var(--font-h); font-size:15px; font-weight:800;
+  color:var(--text); letter-spacing:-.3px;
+}
+.stats-pill-label {
+  background:rgba(91,163,245,.08); border:1px solid rgba(91,163,245,.2);
+  color:var(--sky); font-size:9px; padding:2px 9px;
+  border-radius:20px; letter-spacing:.5px; font-family:var(--font-m);
+}
+.stats-note { font-size:10px; color:var(--text3); font-family:var(--font-m); }
+.stats-tabs {
+  display:flex; border-bottom:1px solid var(--wire);
+  padding:0 20px; background:var(--ink2); overflow-x:auto;
+}
+.stats-tab {
+  padding:8px 14px; font-family:var(--font-m); font-size:10px;
+  color:var(--text3); cursor:pointer; border-bottom:2px solid transparent;
+  transition:all .14s; letter-spacing:.5px; white-space:nowrap;
+  display:flex; align-items:center; gap:6px; flex-shrink:0;
+}
+.stats-tab:hover { color:var(--text); }
+.stats-tab.on { color:var(--sky); border-bottom-color:var(--sky); }
+.stats-tab svg { width:10px; height:10px; }
+.stats-panel { display:none; padding:20px; }
+.stats-panel.on { display:block; }
+
+/* Sharpe / metric cards */
+.sharpe-grid {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+  gap:10px; margin-bottom:18px;
+}
+.sharpe-card {
+  background:var(--ink3); border:1px solid var(--wire);
+  border-top:2px solid var(--sky); border-radius:var(--r);
+  padding:12px 14px;
+}
+.sharpe-card.good { border-top-color:var(--teal); }
+.sharpe-card.bad  { border-top-color:var(--rose); }
+.sharpe-sym { font-size:10px; font-weight:700; color:var(--sky); margin-bottom:2px; font-family:var(--font-m); }
+.sharpe-card.good .sharpe-sym { color:var(--teal); }
+.sharpe-card.bad  .sharpe-sym { color:var(--rose); }
+.sharpe-val { font-size:22px; font-weight:700; color:var(--text); font-family:var(--font-m); line-height:1; }
+.sharpe-card.good .sharpe-val { color:var(--teal); }
+.sharpe-card.bad  .sharpe-val { color:var(--rose); }
+.sharpe-lbl { font-size:9px; color:var(--text3); margin-top:3px; text-transform:uppercase; letter-spacing:1px; }
+
+/* Risk grid */
+.risk-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px; }
+.risk-card { background:var(--ink3); border:1px solid var(--wire); border-radius:var(--r); padding:13px 16px; }
+.risk-card-title { font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:1.2px; margin-bottom:10px; font-weight:600; font-family:var(--font-m); }
+.risk-row { display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-bottom:1px solid rgba(255,255,255,.03); }
+.risk-row:last-child { border-bottom:none; }
+.risk-key { font-size:11px; color:var(--text2); }
+.risk-val { font-size:11px; font-weight:600; font-family:var(--font-m); color:var(--text); }
+
+/* Drawdown */
+.dd-card { background:var(--ink3); border:1px solid var(--wire); border-radius:var(--r); margin-bottom:12px; overflow:hidden; }
+.dd-head { padding:10px 16px; border-bottom:1px solid var(--wire); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.dd-sym { font-size:12px; font-weight:700; color:var(--rose); font-family:var(--font-m); }
+.dd-chart-area { height:130px; padding:12px 16px; }
+
+/* Rolling vol */
+.rv-wrap { background:var(--ink3); border:1px solid var(--wire); border-radius:var(--r); overflow:hidden; }
+.rv-title { padding:10px 16px; font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:1.2px; border-bottom:1px solid var(--wire); font-weight:600; font-family:var(--font-m); }
+.rv-chart-area { height:240px; padding:16px; }
+
+/* Correlation */
+.corr-wrap { background:var(--ink3); border:1px solid var(--wire); border-radius:var(--r); overflow:hidden; }
+.corr-title { padding:10px 16px; font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:1.2px; border-bottom:1px solid var(--wire); font-weight:600; font-family:var(--font-m); }
+.corr-inner { padding:16px; overflow-x:auto; }
+.corr-table { border-collapse:collapse; font-size:11px; font-family:var(--font-m); }
+.corr-table th { color:var(--text3); font-size:9px; text-transform:uppercase; padding:6px 10px; text-align:center; font-weight:600; }
+.corr-table td { padding:5px 10px; text-align:center; border-radius:3px; font-weight:600; font-size:11px; }
+
+/* Ranking */
+.two-col { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+@media(max-width:700px){ .two-col { grid-template-columns:1fr; } }
+.rank-wrap { background:var(--ink3); border:1px solid var(--wire); border-radius:var(--r); overflow:hidden; }
+.rank-title { padding:9px 16px; font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:1.2px; border-bottom:1px solid var(--wire); font-weight:600; font-family:var(--font-m); display:flex; align-items:center; gap:6px; }
+.rank-title svg { width:10px; height:10px; flex-shrink:0; }
+.rank-table { width:100%; border-collapse:collapse; font-size:11px; }
+.rank-table thead th { background:var(--ink4); color:var(--text3); font-size:9px; text-transform:uppercase; letter-spacing:.8px; padding:5px 10px; text-align:left; border-bottom:1px solid var(--wire2); font-family:var(--font-m); }
+.rank-table tbody td { padding:5px 10px; border-bottom:1px solid rgba(255,255,255,.02); color:var(--text2); font-family:var(--font-m); }
+.rank-table tbody tr:hover td { background:var(--ink4); }
+.rank-num {
+  width:20px; height:20px; border-radius:50%;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:9px; font-weight:700; background:var(--ink5); color:var(--text3);
+}
+.rank-1 .rank-num { background:rgba(232,201,109,.15); color:var(--gold); }
+.rank-2 .rank-num { background:rgba(154,165,192,.12); color:var(--text2); }
+.rank-3 .rank-num { background:rgba(240,112,112,.1); color:var(--rose); }
+
+/* Distribution */
+.dist-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
+.dist-card { background:var(--ink3); border:1px solid var(--wire); border-radius:var(--r); overflow:hidden; }
+.dist-head { padding:9px 14px; border-bottom:1px solid var(--wire); font-size:11px; font-weight:700; color:var(--text); display:flex; align-items:center; gap:6px; }
+.dist-chart-area { height:150px; padding:10px; }
+.dist-stats { display:flex; gap:0; border-top:1px solid var(--wire); }
+.dist-st { flex:1; padding:7px 10px; text-align:center; border-right:1px solid var(--wire); }
+.dist-st:last-child { border-right:none; }
+.dist-st-l { font-size:8px; color:var(--text3); text-transform:uppercase; letter-spacing:.8px; }
+.dist-st-v { font-size:11px; font-weight:600; font-family:var(--font-m); color:var(--text); }
+
+/* EMPTY STATE */
+.empty { text-align:center; padding:60px 40px; color:var(--text3); }
+.empty-icon { margin-bottom:16px; opacity:.4; }
+.empty-title { font-family:var(--font-h); font-size:18px; color:var(--text2); margin-bottom:8px; }
+.empty-sub { font-size:13px; }
+
+/* TOAST */
+#toast {
+  position:fixed; bottom:24px; right:24px;
+  background:var(--ink3); border:1px solid var(--wire2); border-radius:var(--r2);
+  padding:12px 18px; font-size:13px; color:var(--text);
+  z-index:500; display:none; align-items:center; gap:10px;
+  box-shadow:0 8px 32px rgba(0,0,0,.4);
+  animation:slideIn .25s ease; max-width:360px;
+}
+#toast.show { display:flex; }
+@keyframes slideIn { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:translateX(0); } }
+
+/* LOADING BAR */
+.loading-bar {
+  height:2px;
+  background:linear-gradient(90deg, var(--gold3), var(--gold), var(--teal));
+  background-size:200% 100%; animation:shimmer 1.2s linear infinite; border-radius:0;
+}
+@keyframes shimmer { 0%{background-position:200% 0;} 100%{background-position:-200% 0;} }
+.loading-bar-wrap { height:2px; background:var(--wire); overflow:hidden; display:none; }
+.loading-bar-wrap.show { display:block; }
+
+@media(max-width:900px) {
+  .sidebar { display:none; }
+  .header { padding:14px 18px; }
+  .content { padding:16px 14px 80px; }
+  .stats-row { grid-template-columns:repeat(3,1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="logo">
+    <div class="logo-globe">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="12" cy="12" r="10" stroke="#0c0f1a" stroke-width="1.5"/>
+        <path d="M12 2C12 2 8 7 8 12C8 17 12 22 12 22" stroke="#0c0f1a" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M12 2C12 2 16 7 16 12C16 17 12 22 12 22" stroke="#0c0f1a" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M2 12H22" stroke="#0c0f1a" stroke-width="1.2"/>
+        <path d="M3.5 7H20.5M3.5 17H20.5" stroke="#0c0f1a" stroke-width="1" opacity=".6"/>
+      </svg>
+    </div>
+    <div>
+      World Bank
+      <div class="logo-sub">DATA EXTRACTOR · API OPEN DATA</div>
+    </div>
+  </div>
+  <span class="header-pill">SIN API KEY</span>
+  <div class="header-status">
+    <div class="pulse-dot"></div>
+    <span id="statusMsg">Listo para extraer datos</span>
+  </div>
+</header>
+<div class="loading-bar-wrap" id="loadingBar"><div class="loading-bar"></div></div>
+
+<!-- TOOLBAR -->
+<div class="toolbar">
+  <div class="toolbar-section">
+    <span class="toolbar-label">Periodo</span>
+    <button class="pill" onclick="setPeriod(5,this)">5 anos</button>
+    <button class="pill active" onclick="setPeriod(10,this)">10 anos</button>
+    <button class="pill" onclick="setPeriod(20,this)">20 anos</button>
+    <button class="pill" onclick="setPeriod(30,this)">30 anos</button>
+    <button class="pill" onclick="setPeriod(65,this)">Todo</button>
+  </div>
+  <div class="divider"></div>
+  <div class="toolbar-section">
+    <span class="toolbar-label">Desde</span>
+    <input type="number" class="styled-select" id="yearStart" value="2000" min="1960" max="2025" style="width:80px;padding:6px 8px;text-align:center">
+    <span class="toolbar-label">Hasta</span>
+    <input type="number" class="styled-select" id="yearEnd" value="2024" min="1960" max="2025" style="width:80px;padding:6px 8px;text-align:center">
+  </div>
+  <div class="divider"></div>
+  <div class="toolbar-section">
+    <span class="toolbar-label">Chart</span>
+    <button class="pill active" id="chartTypeLine" onclick="setChartType('line',this)">Linea</button>
+    <button class="pill" id="chartTypeBar" onclick="setChartType('bar',this)">Barras</button>
+  </div>
+  <div class="divider"></div>
+  <div class="toolbar-section">
+    <button class="btn-ghost" onclick="clearAll()">Limpiar todo</button>
+    <button class="btn-primary" onclick="exportAll()">
+      <svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M5.5 1v7M2 5.5l3.5 3.5L9 5.5M1 10h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Exportar CSV
+    </button>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Categorias</div>
+      <div class="sidebar-item active" onclick="filterCat('all',this)">
+        <span class="sidebar-icon">
+          <svg viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="8" y="1" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="1" y="8" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="8" y="8" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/></svg>
+        </span>
+        Todos
+        <span class="sidebar-count" id="cnt-all">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterCat('economy',this)">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><polyline points="1,11 4,7 7,9 10,4 13,2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        Economia
+        <span class="sidebar-count" id="cnt-economy">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterCat('trade',this)">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><path d="M2 5h10M2 9h10M5 2l-3 3 3 3M9 12l3-3-3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        Comercio
+        <span class="sidebar-count" id="cnt-trade">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterCat('social',this)">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><circle cx="5" cy="4" r="2.5" stroke="currentColor" stroke-width="1.2"/><circle cx="10" cy="4" r="1.8" stroke="currentColor" stroke-width="1.2"/><path d="M1 12c0-2.2 1.8-4 4-4s4 1.8 4 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M10 8c1.7 0 3 1.3 3 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span>
+        Social
+        <span class="sidebar-count" id="cnt-social">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterCat('education',this)">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><path d="M7 1L13 4.5 7 8 1 4.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M3.5 6v4c0 1.1 1.6 2 3.5 2s3.5-.9 3.5-2V6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><line x1="13" y1="4.5" x2="13" y2="8.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span>
+        Educacion
+        <span class="sidebar-count" id="cnt-education">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterCat('health',this)">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><path d="M7 12C7 12 1.5 8.5 1.5 5A3 3 0 017 3.2 3 3 0 0112.5 5C12.5 8.5 7 12 7 12z" stroke="currentColor" stroke-width="1.2"/></svg></span>
+        Salud
+        <span class="sidebar-count" id="cnt-health">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterCat('environment',this)">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><path d="M7 13V7M7 7C7 7 3 7 2 3c3 0 5 1 5 4zM7 7C7 7 11 7 12 3C9 3 7 4 7 7z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        Medio Ambiente
+        <span class="sidebar-count" id="cnt-environment">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterCat('infra',this)">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><rect x="1" y="8" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M3 8V5M7 8V3M11 8V5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M1 5h12" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span>
+        Infraestructura
+        <span class="sidebar-count" id="cnt-infra">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterCat('poverty',this)">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><polyline points="1,3 4,3 6,8 8,5 10,9 13,9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        Pobreza
+        <span class="sidebar-count" id="cnt-poverty">0</span>
+      </div>
+      <div class="sidebar-item" onclick="filterCat('finance',this)">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><rect x="1" y="4" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M4 4V3a1 1 0 011-1h4a1 1 0 011 1v1" stroke="currentColor" stroke-width="1.2"/><line x1="7" y1="7" x2="7" y2="9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+        Finanzas
+        <span class="sidebar-count" id="cnt-finance">0</span>
+      </div>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Regiones rapidas</div>
+      <div class="sidebar-item" onclick="selectRegion('latam')">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/><path d="M7 1.5C7 1.5 5 4 5 7s2 5.5 2 5.5M7 1.5C7 1.5 9 4 9 7s-2 5.5-2 5.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/><line x1="1.5" y1="7" x2="12.5" y2="7" stroke="currentColor" stroke-width="1.1"/></svg></span>
+        LATAM (20)
+      </div>
+      <div class="sidebar-item" onclick="selectRegion('g7')">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/><path d="M2.5 4.5h9M2.5 9.5h9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/><line x1="7" y1="1.5" x2="7" y2="12.5" stroke="currentColor" stroke-width="1.1"/></svg></span>
+        G7
+      </div>
+      <div class="sidebar-item" onclick="selectRegion('brics')">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><polygon points="7,1 13,5 11,12 3,12 1,5" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linejoin="round"/></svg></span>
+        BRICS
+      </div>
+      <div class="sidebar-item" onclick="selectRegion('andinos')">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><path d="M1 12l3.5-6 2.5 3.5L10 5l3 7H1z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" fill="none"/></svg></span>
+        Andinos
+      </div>
+      <div class="sidebar-item" onclick="clearCountries()">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+        Limpiar paises
+      </div>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-heading">Resultados</div>
+      <div class="sidebar-item" id="resCount">
+        <span class="sidebar-icon"><svg viewBox="0 0 14 14" fill="none"><rect x="1.5" y="7" width="2.5" height="5.5" rx=".4" fill="currentColor" opacity=".5"/><rect x="5.5" y="4" width="2.5" height="8.5" rx=".4" fill="currentColor"/><rect x="9.5" y="1.5" width="2.5" height="11" rx=".4" fill="currentColor" opacity=".7"/></svg></span>
+        <span id="totalResultsText">Sin datos aun</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- Country Selector -->
+    <div class="country-bar">
+      <span class="toolbar-label" style="white-space:nowrap">Paises</span>
+      <div class="country-chips" id="countryChips"></div>
+      <select class="styled-select" id="countryAdder" onchange="addCountryFromSelect()" style="min-width:180px">
+        <option value="">+ Agregar pais...</option>
+      </select>
+    </div>
+
+    <div class="content">
+
+      <!-- Search + Custom -->
+      <div class="search-row">
+        <div class="search-wrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input type="text" class="search-input" id="searchInput" placeholder="Buscar indicador (ej: inflacion, PIB, mortalidad...)" oninput="filterIndicators()">
+        </div>
+        <button class="btn-ghost" onclick="document.getElementById('customBar').style.display=document.getElementById('customBar').style.display==='none'?'flex':'none'">
+          + Indicador personalizado
+        </button>
+      </div>
+
+      <!-- Custom indicator -->
+      <div class="custom-bar" id="customBar" style="display:none">
+        <span class="custom-bar-label">Codigo WB</span>
+        <input type="text" class="styled-input" id="customId" placeholder="Ej: NY.GDP.MKTP.CD" style="width:200px">
+        <input type="text" class="styled-input" id="customName" placeholder="Nombre descriptivo" style="flex:1;min-width:160px">
+        <select class="styled-select" id="customCat" style="min-width:120px">
+          <option value="economy">Economia</option>
+          <option value="trade">Comercio</option>
+          <option value="social">Social</option>
+          <option value="education">Educacion</option>
+          <option value="health">Salud</option>
+          <option value="environment">Medio Ambiente</option>
+          <option value="infra">Infraestructura</option>
+          <option value="poverty">Pobreza</option>
+          <option value="finance">Finanzas</option>
+        </select>
+        <button class="btn-primary" onclick="addCustomIndicator()">Agregar</button>
+        <a href="https://databank.worldbank.org/metadataglossary/all/series" target="_blank" style="color:var(--sky);font-size:12px;white-space:nowrap">Catalogo WB</a>
+      </div>
+
+      <!-- Grid label -->
+      <div class="grid-label" id="gridLabel">Indicadores</div>
+      <div class="indicators-grid" id="indicatorsGrid"></div>
+
+      <!-- Results -->
+      <div class="results-section" id="resultsSection" style="display:none">
+        <div class="results-header-row">
+          <div class="results-title">Resultados</div>
+          <span class="results-badge" id="resultsCountBadge">0 series</span>
+        </div>
+        <div id="resultsList"></div>
+      </div>
+
+      <!-- STATISTICS SECTION — después de resultados -->
+      <div class="stats-section" id="statsSection">
+        <div class="stats-hdr">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="flex-shrink:0">
+            <rect x="1" y="8" width="3" height="7" rx=".5" fill="var(--sky)" opacity=".6"/>
+            <rect x="6" y="5" width="3" height="10" rx=".5" fill="var(--teal)"/>
+            <rect x="11" y="2" width="3" height="13" rx=".5" fill="var(--gold)" opacity=".8"/>
+            <line x1="0" y1="15.5" x2="16" y2="15.5" stroke="var(--text3)" stroke-width="1"/>
+          </svg>
+          <div class="stats-hdr-title">Analisis Estadistico</div>
+          <span class="stats-pill-label">Cuantitativo</span>
+          <span class="stats-note">rf = 0% · ventana rolling = 5 periodos · retornos YoY</span>
+          <button class="btn-ghost" style="margin-left:8px;font-size:11px" onclick="renderStats()">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="vertical-align:middle;margin-right:4px"><path d="M9 5A4 4 0 111 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><polyline points="7,2 9,5 6,5" fill="currentColor" stroke="none"/></svg>
+            Recalcular
+          </button>
+        </div>
+        <div class="stats-tabs">
+          <div class="stats-tab on" onclick="switchStatsTab('overview',this)">
+            <svg viewBox="0 0 10 10" fill="none"><polyline points="1,8 3.5,5 5.5,6.5 8,3 9.5,1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Resumen
+          </div>
+          <div class="stats-tab" onclick="switchStatsTab('growth',this)">
+            <svg viewBox="0 0 10 10" fill="none"><rect x="1" y="1" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M3 5h4M3 7h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            Retornos YoY
+          </div>
+          <div class="stats-tab" onclick="switchStatsTab('rolling',this)">
+            <svg viewBox="0 0 10 10" fill="none"><path d="M1 7 Q3 2 5 5 Q7 8 9 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" fill="none"/></svg>
+            Variacion Rolling
+          </div>
+          <div class="stats-tab" onclick="switchStatsTab('dist',this)">
+            <svg viewBox="0 0 10 10" fill="none"><rect x="1" y="6" width="2" height="3" rx=".3" fill="currentColor" opacity=".5"/><rect x="4" y="3" width="2" height="6" rx=".3" fill="currentColor"/><rect x="7" y="5" width="2" height="4" rx=".3" fill="currentColor" opacity=".5"/></svg>
+            Distribucion
+          </div>
+          <div class="stats-tab" onclick="switchStatsTab('corr',this)">
+            <svg viewBox="0 0 10 10" fill="none"><circle cx="3" cy="3" r="1.5" stroke="currentColor" stroke-width="1"/><circle cx="7" cy="7" r="1.5" stroke="currentColor" stroke-width="1"/><line x1="4.1" y1="4.1" x2="5.9" y2="5.9" stroke="currentColor" stroke-width="1" stroke-dasharray="1 1"/></svg>
+            Correlacion
+          </div>
+          <div class="stats-tab" onclick="switchStatsTab('ranking',this)">
+            <svg viewBox="0 0 10 10" fill="none"><rect x="1" y="4" width="2" height="5" rx=".3" fill="currentColor" opacity=".6"/><rect x="4" y="2" width="2" height="7" rx=".3" fill="currentColor"/><rect x="7" y="5" width="2" height="4" rx=".3" fill="currentColor" opacity=".7"/></svg>
+            Ranking
+          </div>
+        </div>
+
+        <!-- Panel: Resumen -->
+        <div class="stats-panel on" id="sp-overview">
+          <div style="margin-bottom:14px;font-size:10px;color:var(--text3)">Metricas calculadas sobre cambios porcentuales ano a ano (YoY). Aplica a todos los indicadores cargados.</div>
+          <div class="sharpe-grid" id="cvGrid"></div>
+          <div class="risk-grid" id="riskGrid"></div>
+        </div>
+
+        <!-- Panel: Retornos YoY -->
+        <div class="stats-panel" id="sp-growth">
+          <div style="margin-bottom:12px;font-size:10px;color:var(--text3)">Variacion porcentual ano a ano. Verde = crecimiento, Rojo = contraccion.</div>
+          <div style="overflow-x:auto"><table class="data-table" id="growthTable"><thead></thead><tbody></tbody></table></div>
+        </div>
+
+        <!-- Panel: Variacion Rolling -->
+        <div class="stats-panel" id="sp-rolling">
+          <div style="margin-bottom:10px;font-size:10px;color:var(--text3)">Desviacion estandar de cambios YoY en ventana de 5 periodos. Mide volatilidad de la serie.</div>
+          <div class="rv-wrap">
+            <div class="rv-title">Volatilidad Rolling (ventana 5, cambios YoY)</div>
+            <div class="rv-chart-area"><canvas id="rvChart"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Panel: Distribucion -->
+        <div class="stats-panel" id="sp-dist">
+          <div style="margin-bottom:10px;font-size:10px;color:var(--text3)">Histograma de cambios YoY. Permite ver si el indicador tiende a cambios simetricos o sesgados.</div>
+          <div class="dist-grid" id="distGrid"></div>
+        </div>
+
+        <!-- Panel: Correlacion -->
+        <div class="stats-panel" id="sp-corr">
+          <div style="margin-bottom:10px;font-size:10px;color:var(--text3)">Correlacion de Pearson entre series de cambios YoY. Compara indicadores y paises.</div>
+          <div class="corr-wrap">
+            <div class="corr-title">Matriz de Correlacion (Pearson, cambios YoY)</div>
+            <div class="corr-inner" id="corrMatrix"></div>
+          </div>
+        </div>
+
+        <!-- Panel: Ranking -->
+        <div class="stats-panel" id="sp-ranking">
+          <div style="margin-bottom:10px;font-size:10px;color:var(--text3)">Ranking de series por metricas clave.</div>
+          <div class="two-col">
+            <div class="rank-wrap">
+              <div class="rank-title">
+                <svg viewBox="0 0 10 10" fill="none"><polyline points="1,8 4,4 6.5,6 9,2" stroke="var(--teal)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Mayor Crecimiento Promedio
+              </div>
+              <table class="rank-table" id="rankGrowth"><thead><tr><th>#</th><th>Serie</th><th>Crecim. prom.</th><th>Ultimo val.</th></tr></thead><tbody></tbody></table>
+            </div>
+            <div class="rank-wrap">
+              <div class="rank-title">
+                <svg viewBox="0 0 10 10" fill="none"><path d="M1 7 Q2.5 3 5 5 Q7.5 7 9 3" stroke="var(--sky)" stroke-width="1.3" stroke-linecap="round" fill="none"/></svg>
+                Menor Volatilidad
+              </div>
+              <table class="rank-table" id="rankVol"><thead><tr><th>#</th><th>Serie</th><th>Vol. YoY</th><th>CV</th></tr></thead><tbody></tbody></table>
+            </div>
+          </div>
+          <div class="two-col">
+            <div class="rank-wrap">
+              <div class="rank-title">
+                <svg viewBox="0 0 10 10" fill="none"><path d="M5 1l1.2 2.5L9 4 7 5.9l.5 2.8L5 7.4 2.5 8.7 3 5.9 1 4l2.8-.5z" stroke="var(--gold)" stroke-width="1" fill="none"/></svg>
+                Mayor Valor Absoluto Reciente
+              </div>
+              <table class="rank-table" id="rankLast"><thead><tr><th>#</th><th>Serie</th><th>Ultimo valor</th><th>Ano</th></tr></thead><tbody></tbody></table>
+            </div>
+            <div class="rank-wrap">
+              <div class="rank-title">
+                <svg viewBox="0 0 10 10" fill="none"><polyline points="1,3 4,3 6,8 8,5 10,9" stroke="var(--rose)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Mayor Variabilidad Historica
+              </div>
+              <table class="rank-table" id="rankRange"><thead><tr><th>#</th><th>Serie</th><th>Rango %</th><th>StdDev</th></tr></thead><tbody></tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ═══ DATA CONFIG (sin cambios) ═══ */
+const INDICATORS = [
+  { id:'NY.GDP.MKTP.CD',    name:'PIB nominal',             cat:'economy',     color:'#e8c96d', unit:'USD corrientes',      desc:'Producto Interno Bruto en dolares corrientes' },
+  { id:'NY.GDP.MKTP.KD',    name:'PIB real',                cat:'economy',     color:'#e8c96d', unit:'USD 2015',            desc:'PIB en dolares constantes base 2015' },
+  { id:'NY.GDP.MKTP.KD.ZG', name:'Crecimiento PIB %',       cat:'economy',     color:'#e8c96d', unit:'% anual',             desc:'Tasa de crecimiento anual del PIB real' },
+  { id:'NY.GDP.PCAP.CD',    name:'PIB per capita',          cat:'economy',     color:'#e8c96d', unit:'USD/habitante',        desc:'PIB dividido entre la poblacion total' },
+  { id:'NY.GDP.PCAP.KD.ZG', name:'Crecimiento PIB p.c. %', cat:'economy',     color:'#e8c96d', unit:'% anual',             desc:'Crecimiento del PIB per capita real' },
+  { id:'FP.CPI.TOTL.ZG',    name:'Inflacion IPC %',         cat:'economy',     color:'#f07070', unit:'% anual',             desc:'Inflacion medida por el Indice de Precios al Consumidor' },
+  { id:'NE.GDI.TOTL.ZS',    name:'Formacion Bruta Capital', cat:'economy',     color:'#e8c96d', unit:'% del PIB',           desc:'Inversion total como porcentaje del PIB' },
+  { id:'NE.CON.GOVT.ZS',    name:'Gasto gobierno %',        cat:'economy',     color:'#e8c96d', unit:'% del PIB',           desc:'Consumo final del gobierno como % del PIB' },
+  { id:'NY.GNS.ICTR.ZS',    name:'Ahorro nacional bruto %', cat:'economy',     color:'#e8c96d', unit:'% del PIB',           desc:'Ahorro nacional bruto como porcentaje del PIB' },
+  { id:'GC.DOD.TOTL.GD.ZS', name:'Deuda publica % PIB',    cat:'economy',     color:'#f07070', unit:'% del PIB',           desc:'Deuda del gobierno central como % del PIB' },
+  { id:'SL.UEM.TOTL.ZS',    name:'Desempleo %',             cat:'economy',     color:'#f07070', unit:'% fuerza laboral',    desc:'Desempleo como porcentaje de la fuerza laboral' },
+  { id:'NE.TRD.GNFS.ZS',    name:'Comercio % PIB',          cat:'trade',       color:'#5ba3f5', unit:'% del PIB',           desc:'Suma de exportaciones e importaciones de bienes y servicios' },
+  { id:'NE.EXP.GNFS.ZS',    name:'Exportaciones % PIB',     cat:'trade',       color:'#5ba3f5', unit:'% del PIB',           desc:'Exportaciones de bienes y servicios como % del PIB' },
+  { id:'NE.IMP.GNFS.ZS',    name:'Importaciones % PIB',     cat:'trade',       color:'#5ba3f5', unit:'% del PIB',           desc:'Importaciones de bienes y servicios como % del PIB' },
+  { id:'BN.CAB.XOKA.GD.ZS', name:'Cuenta Corriente % PIB', cat:'trade',       color:'#5ba3f5', unit:'% del PIB',           desc:'Saldo de la cuenta corriente como % del PIB' },
+  { id:'BX.KLT.DINV.WD.GD.ZS',name:'IED entrante % PIB',   cat:'trade',       color:'#5ba3f5', unit:'% del PIB',           desc:'Inversion extranjera directa, entrada neta' },
+  { id:'TM.TAX.MRCH.WM.AR.ZS',name:'Arancel promedio %',   cat:'trade',       color:'#5ba3f5', unit:'% promedio',          desc:'Tasa arancelaria media ponderada, bienes' },
+  { id:'SP.POP.TOTL',        name:'Poblacion total',         cat:'social',      color:'#9b8cf9', unit:'personas',           desc:'Poblacion total del pais' },
+  { id:'SP.POP.GROW',        name:'Crec. poblacion %',       cat:'social',      color:'#9b8cf9', unit:'% anual',             desc:'Tasa de crecimiento poblacional anual' },
+  { id:'SP.URB.TOTL.IN.ZS',  name:'Poblacion urbana %',     cat:'social',      color:'#9b8cf9', unit:'% del total',         desc:'Poblacion urbana como % del total' },
+  { id:'SI.POV.GINI',        name:'Indice Gini',             cat:'social',      color:'#9b8cf9', unit:'0-100',               desc:'Coeficiente de Gini, medida de desigualdad de ingresos' },
+  { id:'SL.TLF.CACT.ZS',     name:'Participacion laboral %',cat:'social',      color:'#9b8cf9', unit:'% 15+ anos',          desc:'Tasa de participacion en la fuerza laboral' },
+  { id:'SE.PRM.ENRR',        name:'Matricula primaria %',    cat:'education',   color:'#3ddbbe', unit:'% bruta',             desc:'Tasa bruta de matricula en educacion primaria' },
+  { id:'SE.SEC.ENRR',        name:'Matricula secundaria %',  cat:'education',   color:'#3ddbbe', unit:'% bruta',             desc:'Tasa bruta de matricula en educacion secundaria' },
+  { id:'SE.TER.ENRR',        name:'Matricula superior %',    cat:'education',   color:'#3ddbbe', unit:'% bruta',             desc:'Tasa bruta de matricula en educacion terciaria' },
+  { id:'SE.ADT.LITR.ZS',     name:'Tasa alfabetismo %',      cat:'education',   color:'#3ddbbe', unit:'% adultos',           desc:'Tasa de alfabetizacion de adultos (15+ anos)' },
+  { id:'SE.XPD.TOTL.GD.ZS',  name:'Gasto educacion % PIB',  cat:'education',   color:'#3ddbbe', unit:'% del PIB',           desc:'Gasto publico en educacion como % del PIB' },
+  { id:'SP.DYN.LE00.IN',     name:'Esperanza de vida',       cat:'health',      color:'#f07070', unit:'anos al nacer',       desc:'Esperanza de vida al nacer (anos)' },
+  { id:'SH.DYN.MORT',        name:'Mortalidad infantil',     cat:'health',      color:'#f07070', unit:'por 1,000 nac.',      desc:'Tasa de mortalidad infantil menores de 5 anos' },
+  { id:'SH.MED.BEDS.ZS',     name:'Camas hospitalarias',     cat:'health',      color:'#f07070', unit:'por 10,000 hab.',     desc:'Camas de hospital por 10,000 personas' },
+  { id:'SH.MED.PHYS.ZS',     name:'Medicos',                 cat:'health',      color:'#f07070', unit:'por 1,000 hab.',      desc:'Medicos por cada 1,000 personas' },
+  { id:'SH.XPD.CHEX.GD.ZS',  name:'Gasto salud % PIB',      cat:'health',      color:'#f07070', unit:'% del PIB',           desc:'Gasto corriente en salud como % del PIB' },
+  { id:'EN.ATM.CO2E.PC',     name:'CO2 per capita',          cat:'environment', color:'#84cc16', unit:'ton metricas/hab.',   desc:'Emisiones de CO2 per capita (toneladas metricas)' },
+  { id:'EN.ATM.CO2E.KT',     name:'CO2 total',               cat:'environment', color:'#84cc16', unit:'kilotoneladas',        desc:'Emisiones totales de CO2 en kilotoneladas' },
+  { id:'AG.LND.FRST.ZS',     name:'Area forestal %',         cat:'environment', color:'#84cc16', unit:'% area terrestre',    desc:'Area forestal como % del area terrestre total' },
+  { id:'EG.USE.PCAP.KG.OE',  name:'Consumo energia p.c.',    cat:'environment', color:'#84cc16', unit:'kg equiv. petroleo',  desc:'Consumo de energia per capita' },
+  { id:'EG.ELC.RNEW.ZS',     name:'Energia renovable %',     cat:'environment', color:'#84cc16', unit:'% del total',         desc:'Energia renovable como % de la produccion electrica' },
+  { id:'IT.NET.USER.ZS',     name:'Usuarios internet %',     cat:'infra',       color:'#5ba3f5', unit:'% poblacion',         desc:'Personas que usan internet como % de la poblacion' },
+  { id:'IT.CEL.SETS.P2',     name:'Lineas moviles',          cat:'infra',       color:'#5ba3f5', unit:'por 100 hab.',        desc:'Suscripciones a telefonia movil por 100 personas' },
+  { id:'IS.ROD.PAVE.ZS',     name:'Carreteras pavimentadas', cat:'infra',       color:'#5ba3f5', unit:'% del total',         desc:'Carreteras pavimentadas como % del total de carreteras' },
+  { id:'EG.ELC.ACCS.ZS',     name:'Acceso electricidad %',   cat:'infra',       color:'#5ba3f5', unit:'% poblacion',         desc:'Acceso a electricidad como % de la poblacion' },
+  { id:'SI.POV.NAHC',        name:'Pobreza nacional %',      cat:'poverty',     color:'#f59e0b', unit:'% poblacion',         desc:'Indice de recuento de pobreza a linea nacional' },
+  { id:'SI.POV.DDAY',        name:'Pobreza extrema $2.15',   cat:'poverty',     color:'#f59e0b', unit:'% poblacion',         desc:'Poblacion con ingresos menores a $2.15/dia' },
+  { id:'SI.DST.FRST.20',     name:'Participacion 20% pobre', cat:'poverty',     color:'#f59e0b', unit:'% ingresos',          desc:'Participacion en el ingreso del quintil mas pobre' },
+  { id:'FS.AST.PRVT.GD.ZS',  name:'Credito sector privado', cat:'finance',     color:'#9b8cf9', unit:'% del PIB',           desc:'Credito interno al sector privado como % del PIB' },
+  { id:'CM.MKT.LCAP.GD.ZS',  name:'Cap. bursatil % PIB',    cat:'finance',     color:'#9b8cf9', unit:'% del PIB',           desc:'Capitalizacion bursatil de empresas listadas' },
+  { id:'DT.DOD.DECT.GN.ZS',  name:'Deuda externa % RNB',    cat:'finance',     color:'#9b8cf9', unit:'% del RNB',           desc:'Deuda externa total como % del ingreso nacional bruto' },
+  { id:'FR.INR.RINR',         name:'Tasa interes real %',    cat:'finance',     color:'#9b8cf9', unit:'% anual',             desc:'Tasa de interes real (ajustada por inflacion)' },
+];
+
+/* SVG icons per category (replaces emoji in cards) */
+const CAT_ICONS = {
+  economy:     `<svg viewBox="0 0 18 18" fill="none"><polyline points="1,14 5,9 8.5,11.5 13,5 17,2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  trade:       `<svg viewBox="0 0 18 18" fill="none"><path d="M2 7h14M2 11h14M6 2L2 7l4 5M12 16l4-5-4-5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  social:      `<svg viewBox="0 0 18 18" fill="none"><circle cx="6" cy="5" r="3" stroke="currentColor" stroke-width="1.4"/><circle cx="13" cy="5" r="2.2" stroke="currentColor" stroke-width="1.4"/><path d="M1 16c0-2.8 2.2-5 5-5s5 2.2 5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M13 9c2.1 0 4 1.6 4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  education:   `<svg viewBox="0 0 18 18" fill="none"><path d="M9 1L17 5.5 9 10 1 5.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M4 8v5.5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><line x1="17" y1="5.5" x2="17" y2="10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  health:      `<svg viewBox="0 0 18 18" fill="none"><path d="M9 16S2 11.5 2 6.5A4 4 0 019 4.2 4 4 0 0116 6.5C16 11.5 9 16 9 16z" stroke="currentColor" stroke-width="1.4"/></svg>`,
+  environment: `<svg viewBox="0 0 18 18" fill="none"><path d="M9 17V9M9 9C9 9 4 9 2.5 4C6.5 4 9 6 9 9zM9 9C9 9 14 9 15.5 4C11.5 4 9 6 9 9z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  infra:       `<svg viewBox="0 0 18 18" fill="none"><rect x="1" y="11" width="16" height="5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M4 11V7M9 11V4M14 11V7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><line x1="1" y1="7" x2="17" y2="7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  poverty:     `<svg viewBox="0 0 18 18" fill="none"><polyline points="1,4 5,4 8,11 11,7 14,13 17,13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  finance:     `<svg viewBox="0 0 18 18" fill="none"><rect x="1" y="5" width="16" height="10" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M5 5V4a1 1 0 011-1h6a1 1 0 011 1v1" stroke="currentColor" stroke-width="1.4"/><line x1="9" y1="9" x2="9" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="7" y1="10.5" x2="11" y2="10.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+  custom:      `<svg viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M9 1v2M9 15v2M1 9h2M15 9h2M3.1 3.1l1.4 1.4M13.5 13.5l1.4 1.4M3.1 14.9l1.4-1.4M13.5 4.5l1.4-1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+};
+
+const COUNTRIES = [
+  { iso:'PER', name:'Peru',          flag:'🇵🇪' },
+  { iso:'CHL', name:'Chile',         flag:'🇨🇱' },
+  { iso:'COL', name:'Colombia',      flag:'🇨🇴' },
+  { iso:'MEX', name:'Mexico',        flag:'🇲🇽' },
+  { iso:'ARG', name:'Argentina',     flag:'🇦🇷' },
+  { iso:'BRA', name:'Brasil',        flag:'🇧🇷' },
+  { iso:'ECU', name:'Ecuador',       flag:'🇪🇨' },
+  { iso:'BOL', name:'Bolivia',       flag:'🇧🇴' },
+  { iso:'PRY', name:'Paraguay',      flag:'🇵🇾' },
+  { iso:'URY', name:'Uruguay',       flag:'🇺🇾' },
+  { iso:'VEN', name:'Venezuela',     flag:'🇻🇪' },
+  { iso:'GTM', name:'Guatemala',     flag:'🇬🇹' },
+  { iso:'SLV', name:'El Salvador',   flag:'🇸🇻' },
+  { iso:'HND', name:'Honduras',      flag:'🇭🇳' },
+  { iso:'NIC', name:'Nicaragua',     flag:'🇳🇮' },
+  { iso:'CRI', name:'Costa Rica',    flag:'🇨🇷' },
+  { iso:'PAN', name:'Panama',        flag:'🇵🇦' },
+  { iso:'DOM', name:'R. Dominicana', flag:'🇩🇴' },
+  { iso:'HTI', name:'Haiti',         flag:'🇭🇹' },
+  { iso:'CUB', name:'Cuba',          flag:'🇨🇺' },
+  { iso:'USA', name:'Estados Unidos',flag:'🇺🇸' },
+  { iso:'CAN', name:'Canada',        flag:'🇨🇦' },
+  { iso:'GBR', name:'Reino Unido',   flag:'🇬🇧' },
+  { iso:'DEU', name:'Alemania',      flag:'🇩🇪' },
+  { iso:'FRA', name:'Francia',       flag:'🇫🇷' },
+  { iso:'ITA', name:'Italia',        flag:'🇮🇹' },
+  { iso:'JPN', name:'Japon',         flag:'🇯🇵' },
+  { iso:'CHN', name:'China',         flag:'🇨🇳' },
+  { iso:'IND', name:'India',         flag:'🇮🇳' },
+  { iso:'ESP', name:'Espana',        flag:'🇪🇸' },
+  { iso:'KOR', name:'Corea del Sur', flag:'🇰🇷' },
+  { iso:'AUS', name:'Australia',     flag:'🇦🇺' },
+  { iso:'RUS', name:'Rusia',         flag:'🇷🇺' },
+  { iso:'ZAF', name:'Sudafrica',     flag:'🇿🇦' },
+  { iso:'NGA', name:'Nigeria',       flag:'🇳🇬' },
+  { iso:'EGY', name:'Egipto',        flag:'🇪🇬' },
+  { iso:'WLD', name:'Mundo',         flag:'🌍' },
+];
+
+const REGIONS = {
+  latam:   ['PER','CHL','COL','MEX','ARG','BRA','ECU','BOL','PRY','URY','VEN','GTM','SLV','HND','NIC','CRI','PAN','DOM','HTI','CUB'],
+  g7:      ['USA','CAN','GBR','DEU','FRA','ITA','JPN'],
+  brics:   ['BRA','RUS','IND','CHN','ZAF'],
+  andinos: ['PER','CHL','COL','ECU','BOL'],
+};
+
+/* ═══ STATE ═══ */
+let selectedCountries = ['PER'];
+let currentCat = 'all';
+let currentChartType = 'line';
+let yearStart = 2000;
+let yearEnd   = 2024;
+let results   = [];
+let customIndicators = [];
+let charts    = {};
+let statsCharts = {};
+
+/* ═══ INIT ═══ */
+window.onload = () => {
+  buildCountrySelect();
+  renderCountryChips();
+  renderGrid();
+  updateCounts();
+};
+
+/* ═══ COUNTRY MGMT (sin cambios) ═══ */
+function buildCountrySelect() {
+  const sel = document.getElementById('countryAdder');
+  COUNTRIES.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.iso;
+    opt.textContent = `${c.flag} ${c.name} (${c.iso})`;
+    sel.appendChild(opt);
+  });
+}
+function addCountryFromSelect() {
+  const sel = document.getElementById('countryAdder');
+  const iso = sel.value;
+  if (!iso) return;
+  if (!selectedCountries.includes(iso)) { selectedCountries.push(iso); renderCountryChips(); }
+  sel.value = '';
+}
+function toggleCountry(iso) {
+  if (selectedCountries.includes(iso)) selectedCountries = selectedCountries.filter(c=>c!==iso);
+  else selectedCountries.push(iso);
+  renderCountryChips();
+}
+function removeCountry(iso) {
+  selectedCountries = selectedCountries.filter(c=>c!==iso);
+  renderCountryChips();
+}
+function selectRegion(key) {
+  selectedCountries = [...REGIONS[key]];
+  renderCountryChips();
+  toast(`${key.toUpperCase()} seleccionado · ${selectedCountries.length} paises`, 'teal');
+}
+function clearCountries() { selectedCountries = []; renderCountryChips(); }
+function renderCountryChips() {
+  const wrap = document.getElementById('countryChips');
+  if (selectedCountries.length === 0) {
+    wrap.innerHTML = '<span style="color:var(--text3);font-size:12px;padding:4px 0">Selecciona al menos un pais →</span>';
+    return;
+  }
+  wrap.innerHTML = selectedCountries.map(iso => {
+    const c = COUNTRIES.find(x=>x.iso===iso)||{iso,name:iso,flag:'🏳'};
+    return `<div class="country-chip selected">
+      <span class="flag">${c.flag}</span>
+      <span>${c.name}</span>
+      <span class="remove" onclick="removeCountry('${iso}')">✕</span>
+    </div>`;
+  }).join('');
+}
+
+/* ═══ PERIOD / CHART TYPE (sin cambios) ═══ */
+function setPeriod(yrs, btn) {
+  yearEnd = new Date().getFullYear() - 1;
+  yearStart = yearEnd - yrs + 1;
+  document.getElementById('yearStart').value = yearStart;
+  document.getElementById('yearEnd').value = yearEnd;
+  document.querySelectorAll('.toolbar .pill').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+document.getElementById('yearStart').addEventListener('change', e => { yearStart = +e.target.value; });
+document.getElementById('yearEnd').addEventListener('change', e => { yearEnd = +e.target.value; });
+function setChartType(type, btn) {
+  currentChartType = type;
+  document.querySelectorAll('[id^="chartType"]').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+/* ═══ FILTER / RENDER ═══ */
+function filterCat(cat, el) {
+  currentCat = cat;
+  document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.remove('active'));
+  el.classList.add('active');
+  filterIndicators();
+}
+function filterIndicators() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const all = [...INDICATORS, ...customIndicators];
+  const filtered = all.filter(ind => {
+    const matchCat = currentCat==='all' || ind.cat===currentCat;
+    const matchQ   = !q || ind.name.toLowerCase().includes(q) || ind.id.toLowerCase().includes(q) || ind.desc.toLowerCase().includes(q);
+    return matchCat && matchQ;
+  });
+  renderGrid(filtered);
+  document.getElementById('gridLabel').textContent =
+    `${filtered.length} indicador${filtered.length!==1?'es':''}${currentCat!=='all'?' · '+currentCat:''}`;
+}
+function renderGrid(inds) {
+  if (!inds) inds = [...INDICATORS, ...customIndicators];
+  const grid = document.getElementById('indicatorsGrid');
+  if (inds.length === 0) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+      <div class="empty-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="1.2"/><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.2"/></svg></div>
+      <div class="empty-title">Sin resultados</div>
+      <div class="empty-sub">Prueba otro termino de busqueda</div>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = inds.map(ind => {
+    const icon = CAT_ICONS[ind.cat] || CAT_ICONS.custom;
+    return `
+    <div class="ind-card">
+      <div class="ind-card-top">
+        <div class="ind-badge" style="background:${ind.color}18;color:${ind.color}">${icon}</div>
+        <div class="ind-info">
+          <div class="ind-name" title="${ind.name}">${ind.name}</div>
+          <div class="ind-code">${ind.id}</div>
+          <div class="ind-desc">${ind.desc}</div>
+        </div>
+      </div>
+      <div class="ind-footer">
+        <span class="ind-unit">${ind.unit}</span>
+        <button class="fetch-btn" id="fb-${ind.id.replace(/\./g,'_')}" onclick="fetchIndicator('${ind.id}','${ind.name}','${ind.color}')">
+          Fetch
+          <svg width="8" height="8" viewBox="0 0 8 8" fill="none" style="vertical-align:middle;margin-left:3px"><path d="M1 7L7 1M7 1H3M7 1V5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function updateCounts() {
+  const cats = ['all','economy','trade','social','education','health','environment','infra','poverty','finance'];
+  const all = [...INDICATORS,...customIndicators];
+  cats.forEach(c => {
+    const el = document.getElementById('cnt-'+c);
+    if (el) el.textContent = c==='all' ? all.length : all.filter(i=>i.cat===c).length;
+  });
+}
+
+/* ═══ CUSTOM INDICATOR (sin cambios) ═══ */
+function addCustomIndicator() {
+  const id   = document.getElementById('customId').value.trim().toUpperCase();
+  const name = document.getElementById('customName').value.trim();
+  const cat  = document.getElementById('customCat').value;
+  if (!id||!name) { toast('Ingresa codigo y nombre','rose'); return; }
+  if (INDICATORS.find(i=>i.id===id)||customIndicators.find(i=>i.id===id)) { toast('Indicador ya existe','rose'); return; }
+  customIndicators.push({id,name,cat,color:'#9b8cf9',unit:'valores',desc:'Indicador personalizado'});
+  document.getElementById('customId').value='';
+  document.getElementById('customName').value='';
+  filterIndicators(); updateCounts();
+  toast(`"${name}" agregado`,'teal');
+}
+
+/* ═══ FETCH (sin cambios) ═══ */
+async function fetchIndicator(indId, indName, color) {
+  yearStart = +document.getElementById('yearStart').value;
+  yearEnd   = +document.getElementById('yearEnd').value;
+  if (selectedCountries.length===0) { toast('Selecciona al menos un pais primero','rose'); return; }
+  const btnId = 'fb-'+indId.replace(/\./g,'_');
+  const btn = document.getElementById(btnId);
+  if (btn) { btn.innerHTML = '<span class="spin">↻</span> Cargando'; btn.className='fetch-btn loading'; }
+  setStatus(`Descargando ${indId} para ${selectedCountries.length} pais(es)...`);
+  showLoader(true);
+  let anySuccess = false;
+  for (const iso of selectedCountries) {
+    const country = COUNTRIES.find(c=>c.iso===iso)||{iso,name:iso,flag:'🏳'};
+    const url = `https://api.worldbank.org/v2/country/${iso}/indicator/${indId}?date=${yearStart}:${yearEnd}&format=json&per_page=10000`;
+    try {
+      const res = await fetch(url);
+      const json = await res.json();
+      if (!Array.isArray(json)||json.length<2||!json[1]) { console.warn(`Sin datos: ${iso} - ${indId}`); continue; }
+      const obs = json[1].filter(o=>o.value!==null&&o.value!==undefined).map(o=>({date:o.date,value:+o.value})).sort((a,b)=>+a.date-+b.date);
+      if (obs.length===0) continue;
+      anySuccess = true;
+      const key = `${indId}::${iso}`;
+      const existing = results.findIndex(r=>r.key===key);
+      const entry = {key,indId,indName,country:country.name,flag:country.flag,iso,obs,color};
+      if (existing>=0) results[existing]=entry; else results.push(entry);
+    } catch(err) { console.error(err); }
+  }
+  showLoader(false);
+  if (btn) {
+    if (anySuccess) { btn.innerHTML='✓ Cargado'; btn.className='fetch-btn done'; setTimeout(()=>{btn.innerHTML='Fetch <svg width="8" height="8" viewBox="0 0 8 8" fill="none" style="vertical-align:middle;margin-left:3px"><path d="M1 7L7 1M7 1H3M7 1V5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';btn.className='fetch-btn';},3000); }
+    else { btn.innerHTML='✗ Sin datos'; btn.className='fetch-btn err'; setTimeout(()=>{btn.innerHTML='Fetch <svg width="8" height="8" viewBox="0 0 8 8" fill="none" style="vertical-align:middle;margin-left:3px"><path d="M1 7L7 1M7 1H3M7 1V5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';btn.className='fetch-btn';},3000); }
+  }
+  if (anySuccess) {
+    renderResults();
+    renderStats();
+    setStatus(`OK ${indId} · ${selectedCountries.length} pais(es) · ${yearStart}–${yearEnd}`);
+    toast(`${indName} cargado (${results.filter(r=>r.indId===indId).length} paises)`,'teal');
+  } else {
+    setStatus(`Sin datos disponibles para ${indId}`);
+    toast('Sin datos disponibles para este indicador/periodo','rose');
+  }
+}
+
+/* ═══ RENDER RESULTS (sin cambios en lógica) ═══ */
+function renderResults() {
+  if (results.length===0) {
+    document.getElementById('resultsSection').style.display='none';
+    document.getElementById('statsSection').style.display='none';
+    document.getElementById('totalResultsText').textContent='Sin datos aun';
+    return;
+  }
+  document.getElementById('resultsSection').style.display='block';
+  document.getElementById('statsSection').style.display='block';
+  document.getElementById('resultsCountBadge').textContent=`${results.length} serie${results.length!==1?'s':''}`;
+  document.getElementById('totalResultsText').textContent=`${results.length} series`;
+  const grouped={};
+  results.forEach(r=>{ if(!grouped[r.indId]) grouped[r.indId]=[]; grouped[r.indId].push(r); });
+  const container=document.getElementById('resultsList');
+  Object.values(charts).forEach(c=>c.destroy()); charts={};
+  container.innerHTML = Object.entries(grouped).map(([indId,series])=>{
+    const vals0=series[0].obs.map(o=>o.value).filter(v=>!isNaN(v));
+    const last=vals0[vals0.length-1]; const prev=vals0[vals0.length-2];
+    const chg=prev?((last-prev)/Math.abs(prev)*100):0;
+    const min=Math.min(...vals0); const max=Math.max(...vals0);
+    const avg=vals0.reduce((a,b)=>a+b,0)/vals0.length;
+    const chgClass=chg>=0?'up':'dn'; const chgSign=chg>=0?'+':'';
+    const countriesStr=series.map(s=>`${s.flag} ${s.country}`).join(' · ');
+    const chgArrow = chg>=0
+      ? `<svg width="9" height="9" viewBox="0 0 9 9" fill="none" style="vertical-align:middle;margin-right:3px"><path d="M4.5 8V2M2 4.5l2.5-2.5 2.5 2.5" stroke="var(--teal)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+      : `<svg width="9" height="9" viewBox="0 0 9 9" fill="none" style="vertical-align:middle;margin-right:3px"><path d="M4.5 1v6M2 4.5l2.5 2.5 2.5-2.5" stroke="var(--rose)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    return `
+      <div class="result-card" id="rc-${indId.replace(/\./g,'_')}">
+        <div class="result-head">
+          <span class="result-tag">${indId}</span>
+          <span class="result-name">${series[0].indName}</span>
+          <span class="result-country-tag">${series.length} pais${series.length!==1?'es':''}</span>
+          <span style="font-size:11px;color:var(--text3);margin-left:4px">${countriesStr}</span>
+          <div class="result-actions">
+            <span class="${chgClass}" style="font-family:var(--font-m);font-size:12px;display:flex;align-items:center">${chgArrow}${chgSign}${chg.toFixed(2)}%</span>
+            <button class="btn-ghost" onclick="toggleTable('${indId.replace(/\./g,'_')}')">Tabla</button>
+            <button class="btn-ghost" onclick="exportGroupCSV('${indId}')">
+              <svg width="9" height="9" viewBox="0 0 9 9" fill="none" style="vertical-align:middle;margin-right:3px"><path d="M4.5 1v5M2 4l2.5 2.5L7 4M1 8h7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>CSV
+            </button>
+            <button class="btn-ghost danger" onclick="removeGroup('${indId}')">
+              <svg width="9" height="9" viewBox="0 0 9 9" fill="none" style="vertical-align:middle;margin-right:3px"><path d="M1.5 1.5l6 6M7.5 1.5l-6 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="stats-row">
+          <div class="stat-box"><div class="stat-lbl">Ultimo valor</div><div class="stat-val">${fmtNum(last)}</div><div class="stat-sub">${series[0].obs[series[0].obs.length-1]?.date||''}</div></div>
+          <div class="stat-box"><div class="stat-lbl">Promedio</div><div class="stat-val">${fmtNum(avg)}</div></div>
+          <div class="stat-box"><div class="stat-lbl">Maximo</div><div class="stat-val">${fmtNum(max)}</div></div>
+          <div class="stat-box"><div class="stat-lbl">Minimo</div><div class="stat-val">${fmtNum(min)}</div></div>
+          <div class="stat-box"><div class="stat-lbl">Observaciones</div><div class="stat-val">${series.reduce((a,s)=>a+s.obs.length,0)}</div><div class="stat-sub">${series.length} pais${series.length!==1?'es':''}</div></div>
+        </div>
+        <div class="chart-area">
+          <canvas id="chart-${indId.replace(/\./g,'_')}" role="img" aria-label="Grafico de ${series[0].indName}"></canvas>
+        </div>
+        <div class="table-wrap" id="tbl-${indId.replace(/\./g,'_')}">
+          <table class="data-table">
+            <thead><tr><th>Año</th>${series.map(s=>`<th>${s.flag} ${s.iso}</th>`).join('')}</tr></thead>
+            <tbody>${buildTableRows(series)}</tbody>
+          </table>
+        </div>
+      </div>`;
+  }).join('');
+
+  const PALETTE=['#e8c96d','#3ddbbe','#5ba3f5','#f07070','#9b8cf9','#84cc16','#f59e0b','#ec4899','#06b6d4','#10b981'];
+  Object.entries(grouped).forEach(([indId,series])=>{
+    const canvasId='chart-'+indId.replace(/\./g,'_');
+    const ctx=document.getElementById(canvasId); if(!ctx) return;
+    const labels=[...new Set(series.flatMap(s=>s.obs.map(o=>o.date)))].sort();
+    const datasets=series.map((s,si)=>{
+      const color=PALETTE[si%PALETTE.length];
+      const dataMap={}; s.obs.forEach(o=>{dataMap[o.date]=o.value;});
+      const data=labels.map(l=>dataMap[l]!==undefined?dataMap[l]:null);
+      if(currentChartType==='bar') return {label:`${s.flag} ${s.iso}`,data,backgroundColor:color+'88',borderColor:color,borderWidth:1,borderRadius:4};
+      return {label:`${s.flag} ${s.iso}`,data,borderColor:color,backgroundColor:color+'12',borderWidth:2,pointRadius:labels.length>30?0:3,pointHoverRadius:5,fill:series.length===1,tension:.3,spanGaps:true};
+    });
+    charts[indId]=new Chart(ctx,{
+      type:currentChartType==='bar'?'bar':'line',
+      data:{labels,datasets},
+      options:{responsive:true,maintainAspectRatio:false,animation:{duration:600},interaction:{mode:'index',intersect:false},
+        plugins:{legend:{display:series.length>1,labels:{color:'#9aa5c0',font:{family:'JetBrains Mono, monospace',size:11},boxWidth:10,boxHeight:10,padding:16}},
+          tooltip:{backgroundColor:'#1c2235',borderColor:'rgba(255,255,255,.1)',borderWidth:1,titleColor:'#9aa5c0',bodyColor:'#eef1f8',titleFont:{family:'JetBrains Mono, monospace',size:11},bodyFont:{family:'JetBrains Mono, monospace',size:12},callbacks:{label:ctx=>` ${ctx.dataset.label}: ${fmtNum(ctx.parsed.y)}`}}},
+        scales:{x:{ticks:{color:'#5a6480',font:{family:'JetBrains Mono, monospace',size:10},maxTicksLimit:12,maxRotation:0},grid:{color:'rgba(255,255,255,.04)'}},y:{ticks:{color:'#5a6480',font:{family:'JetBrains Mono, monospace',size:10},callback:v=>fmtNum(v)},grid:{color:'rgba(255,255,255,.06)'}}}}
+    });
+  });
+}
+
+function buildTableRows(series) {
+  const allYears=[...new Set(series.flatMap(s=>s.obs.map(o=>o.date)))].sort().reverse();
+  return allYears.slice(0,50).map(yr=>{
+    const cells=series.map(s=>{const obs=s.obs.find(o=>o.date===yr);return `<td class="td-val">${obs?fmtNum(obs.value):'—'}</td>`;}).join('');
+    return `<tr><td class="td-date">${yr}</td>${cells}</tr>`;
+  }).join('');
+}
+
+function toggleTable(key) { document.getElementById('tbl-'+key).classList.toggle('show'); }
+
+function removeGroup(indId) {
+  results=results.filter(r=>r.indId!==indId);
+  if(charts[indId]){charts[indId].destroy();delete charts[indId];}
+  renderResults();
+  if(results.length) renderStats();
+}
+
+/* ═══ STATISTICS ENGINE ═══ */
+function yoyChanges(obs) {
+  const r=[];
+  for(let i=1;i<obs.length;i++){
+    const prev=obs[i-1].value; const curr=obs[i].value;
+    if(prev&&prev!==0&&curr!==null&&curr!==undefined&&!isNaN(curr)) r.push({date:obs[i].date,pct:(curr-prev)/Math.abs(prev)*100});
+  }
+  return r;
+}
+function mean(arr){ return arr.length?arr.reduce((a,b)=>a+b,0)/arr.length:0; }
+function std(arr){
+  const m=mean(arr);
+  return Math.sqrt(arr.reduce((a,b)=>a+(b-m)**2,0)/Math.max(arr.length-1,1));
+}
+function pearson(a,b){
+  const n=Math.min(a.length,b.length); if(n<2) return 0;
+  const ma=mean(a.slice(0,n)),mb=mean(b.slice(0,n));
+  let num=0,da=0,db=0;
+  for(let i=0;i<n;i++){num+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)**2;db+=(b[i]-mb)**2;}
+  return (da&&db)?num/Math.sqrt(da*db):0;
+}
+
+function calcStats(r) {
+  const vals=r.obs.map(o=>o.value).filter(v=>v!==null&&v!==undefined&&!isNaN(v));
+  if(vals.length<2) return null;
+  const changes=yoyChanges(r.obs);
+  const pcts=changes.map(c=>c.pct);
+  const mu=mean(vals); const sigma=std(vals);
+  const cv=mu!==0?(sigma/Math.abs(mu)*100):0;
+  const last=vals[vals.length-1]; const first=vals[0];
+  const totalChg=first!==0?((last-first)/Math.abs(first)*100):0;
+  const years=r.obs.length; const cagr=years>1?Math.pow(Math.abs(last/first),1/(years-1))-1:0;
+  const cagrSigned=last>=first?cagr:-cagr;
+  const avgGrowth=pcts.length?mean(pcts):0;
+  const volGrowth=pcts.length>1?std(pcts):0;
+  const minV=Math.min(...vals); const maxV=Math.max(...vals);
+  const range=minV!==0?((maxV-minV)/Math.abs(minV)*100):0;
+  const skew=sigma>0?mean(vals.map(x=>((x-mu)/sigma)**3)):0;
+  return {mu,sigma,cv,last,first,totalChg,cagrSigned,avgGrowth,volGrowth,minV,maxV,range,skew,vals,pcts,changes};
+}
+
+function renderStats() {
+  if(!results.length) return;
+  document.getElementById('statsSection').style.display='block';
+  const sm={};
+  results.forEach(r=>{sm[r.key]=calcStats(r);});
+  renderOverview(sm);
+  renderGrowthTable(sm);
+  renderRollingVol(sm);
+  renderDistStats(sm);
+  renderCorrMatrix(sm);
+  renderRankingStats(sm);
+}
+
+function switchStatsTab(key,btn) {
+  document.querySelectorAll('.stats-tab').forEach(t=>t.classList.remove('on'));
+  btn.classList.add('on');
+  document.querySelectorAll('.stats-panel').forEach(p=>p.classList.remove('on'));
+  document.getElementById('sp-'+key).classList.add('on');
+}
+
+/* Overview */
+function renderOverview(sm) {
+  const cvGrid=document.getElementById('cvGrid');
+  const riskGrid=document.getElementById('riskGrid');
+  cvGrid.innerHTML=results.map(r=>{
+    const s=sm[r.key]; if(!s) return '';
+    const label=`${r.flag} ${r.iso} · ${r.indName.slice(0,18)}`;
+    const cls=s.avgGrowth>0?'good':s.avgGrowth<0?'bad':'';
+    return `<div class="sharpe-card ${cls}">
+      <div class="sharpe-sym">${label}</div>
+      <div class="sharpe-val">${s.avgGrowth>=0?'+':''}${s.avgGrowth.toFixed(1)}%</div>
+      <div class="sharpe-lbl">Crecim. prom. YoY</div>
+      <div style="margin-top:8px;font-size:10px;color:var(--text3);font-family:var(--font-m)">
+        Vol: <span style="color:var(--text)">${s.volGrowth.toFixed(1)}%</span>
+        &nbsp;CV: <span style="color:var(--text)">${s.cv.toFixed(1)}%</span>
+      </div>
+    </div>`;
+  }).join('');
+  riskGrid.innerHTML=results.map(r=>{
+    const s=sm[r.key]; if(!s) return '';
+    return `<div class="risk-card">
+      <div class="risk-card-title">${r.flag} ${r.iso} · ${r.indName}</div>
+      ${rRow('Ultimo valor',fmtNum(s.last))}
+      ${rRow('Media historica',fmtNum(s.mu))}
+      ${rRow('Desv. estandar',fmtNum(s.sigma))}
+      ${rRow('Coef. variacion',s.cv.toFixed(1)+'%')}
+      ${rRow('Cambio total',s.totalChg.toFixed(1)+'%',s.totalChg>=0?'up':'dn')}
+      ${rRow('CAGR estimado',(s.cagrSigned*100).toFixed(2)+'%',s.cagrSigned>=0?'up':'dn')}
+      ${rRow('Crec. prom. YoY',s.avgGrowth.toFixed(2)+'%',s.avgGrowth>=0?'up':'dn')}
+      ${rRow('Vol. YoY',s.volGrowth.toFixed(2)+'%')}
+      ${rRow('Skewness',s.skew.toFixed(2))}
+      ${rRow('Rango hist. %',s.range.toFixed(1)+'%')}
+    </div>`;
+  }).join('');
+}
+function rRow(k,v,cls=''){
+  return `<div class="risk-row"><span class="risk-key">${k}</span><span class="risk-val ${cls}">${v}</span></div>`;
+}
+
+/* Growth table */
+function renderGrowthTable(sm) {
+  const thead=document.querySelector('#growthTable thead');
+  const tbody=document.querySelector('#growthTable tbody');
+  const allYears=[...new Set(results.flatMap(r=>r.obs.map(o=>o.date)))].sort().reverse();
+  thead.innerHTML=`<tr><th>Año</th>${results.map(r=>`<th>${r.flag} ${r.iso}<br><span style="font-size:8px;color:var(--text3)">${r.indName.slice(0,12)}</span></th>`).join('')}</tr>`;
+  tbody.innerHTML=allYears.slice(0,30).map(yr=>{
+    const cells=results.map(r=>{
+      const obs=r.obs.find(o=>o.date===yr);
+      const prevObs=r.obs.find(o=>o.date===(+yr-1)+'');
+      if(!obs||!prevObs||!prevObs.value) return `<td style="color:var(--text3)">—</td>`;
+      const chg=(obs.value-prevObs.value)/Math.abs(prevObs.value)*100;
+      const cls=chg>=0?'up':'dn';
+      const intensity=Math.min(Math.abs(chg)/20,1);
+      const bg=chg>=0?`rgba(61,219,190,${intensity*.2})`:`rgba(240,112,112,${intensity*.2})`;
+      return `<td class="${cls}" style="background:${bg}">${chg>=0?'+':''}${chg.toFixed(1)}%</td>`;
+    }).join('');
+    return `<tr><td class="td-date">${yr}</td>${cells}</tr>`;
+  }).join('');
+}
+
+/* Rolling vol */
+function renderRollingVol(sm) {
+  const ctx=document.getElementById('rvChart'); if(!ctx) return;
+  const ex=Chart.getChart(ctx); if(ex) ex.destroy();
+  const W=5;
+  const PALETTE=['#e8c96d','#3ddbbe','#5ba3f5','#f07070','#9b8cf9','#84cc16','#f59e0b'];
+  const datasets=results.map((r,i)=>{
+    const s=sm[r.key]; if(!s||s.pcts.length<W) return null;
+    const rolling=[];
+    const labels=[];
+    for(let j=W;j<=s.pcts.length;j++){
+      const win=s.pcts.slice(j-W,j);
+      rolling.push(std(win));
+      labels.push(s.changes[j-1]?.date||'');
+    }
+    return {label:`${r.flag} ${r.iso} ${r.indName.slice(0,10)}`,
+      data:labels.map((l,i)=>({x:l,y:rolling[i]})),
+      borderColor:PALETTE[i%PALETTE.length],borderWidth:1.5,pointRadius:0,fill:false,tension:.3};
+  }).filter(Boolean);
+  if(!datasets.length) return;
+  const allLabels=[...new Set(datasets.flatMap(d=>d.data.map(p=>p.x)))].sort();
+  statsCharts['rv']=new Chart(ctx,{
+    type:'line',
+    data:{labels:allLabels,datasets:datasets.map(d=>({...d,data:allLabels.map(l=>{const pt=d.data.find(p=>p.x===l);return pt?pt.y:null;})}))},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:200},interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:true,labels:{color:'#9aa5c0',font:{family:'JetBrains Mono, monospace',size:10},boxWidth:10,padding:10}},
+        tooltip:{backgroundColor:'#1c2235',borderColor:'rgba(255,255,255,.1)',borderWidth:1,titleColor:'#9aa5c0',bodyColor:'#eef1f8',bodyFont:{family:'JetBrains Mono, monospace',size:11},padding:10,callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)}pp`}}},
+      scales:{x:{ticks:{color:'#5a6480',font:{family:'JetBrains Mono, monospace',size:9},maxTicksLimit:10,maxRotation:0},grid:{color:'rgba(255,255,255,.03)'}},y:{ticks:{color:'#5a6480',font:{family:'JetBrains Mono, monospace',size:9},callback:v=>v.toFixed(1)+'pp'},grid:{color:'rgba(255,255,255,.05)'}}}}
+  });
+}
+
+/* Distribution */
+function renderDistStats(sm) {
+  const cont=document.getElementById('distGrid');
+  Object.keys(statsCharts).filter(k=>k.startsWith('dist-')).forEach(k=>{try{statsCharts[k].destroy()}catch(e){}delete statsCharts[k];});
+  cont.innerHTML=results.map(r=>{
+    const s=sm[r.key]; if(!s||!s.pcts.length) return '';
+    const safe=r.key.replace(/[:.]/g,'_');
+    return `<div class="dist-card">
+      <div class="dist-head">
+        ${r.flag} ${r.iso}
+        <span style="color:var(--text3);font-size:10px;font-weight:400">${r.indName.slice(0,16)}</span>
+      </div>
+      <div class="dist-chart-area"><canvas id="dist-${safe}"></canvas></div>
+      <div class="dist-stats">
+        <div class="dist-st"><div class="dist-st-l">Skew</div><div class="dist-st-v">${s.skew.toFixed(2)}</div></div>
+        <div class="dist-st"><div class="dist-st-l">Obs</div><div class="dist-st-v">${s.pcts.length}</div></div>
+        <div class="dist-st"><div class="dist-st-l">CV</div><div class="dist-st-v">${s.cv.toFixed(1)}%</div></div>
+      </div>
+    </div>`;
+  }).join('');
+  results.forEach(r=>{
+    const s=sm[r.key]; if(!s||!s.pcts.length) return;
+    const safe=r.key.replace(/[:.]/g,'_');
+    const ctx=document.getElementById(`dist-${safe}`); if(!ctx) return;
+    const pcts=s.pcts;
+    const mn=Math.min(...pcts),mx=Math.max(...pcts);
+    const bins=16; const step=(mx-mn)/bins||1;
+    const counts=new Array(bins).fill(0);
+    pcts.forEach(v=>{const i=Math.min(Math.floor((v-mn)/step),bins-1);counts[i]++;});
+    const labels=counts.map((_,i)=>(mn+i*step).toFixed(1)+'%');
+    const colors=labels.map(l=>parseFloat(l)>=0?'rgba(61,219,190,.7)':'rgba(240,112,112,.7)');
+    statsCharts[`dist-${r.key}`]=new Chart(ctx,{
+      type:'bar',data:{labels,datasets:[{data:counts,backgroundColor:colors,borderColor:'transparent',borderRadius:1}]},
+      options:{responsive:true,maintainAspectRatio:false,animation:{duration:200},plugins:{legend:{display:false},tooltip:{backgroundColor:'#1c2235',borderColor:'rgba(255,255,255,.1)',borderWidth:1,bodyColor:'#eef1f8',bodyFont:{family:'JetBrains Mono, monospace',size:10},padding:8}},scales:{x:{ticks:{color:'#5a6480',font:{family:'JetBrains Mono, monospace',size:8},maxTicksLimit:5,maxRotation:0},grid:{display:false}},y:{ticks:{color:'#5a6480',font:{family:'JetBrains Mono, monospace',size:8}},grid:{color:'rgba(255,255,255,.04)'}}}}
+    });
+  });
+}
+
+/* Correlation */
+function renderCorrMatrix(sm) {
+  const cont=document.getElementById('corrMatrix');
+  if(results.length<2){cont.innerHTML='<p style="color:var(--text3);font-size:11px">Se necesitan al menos 2 series.</p>';return;}
+  const labels=results.map(r=>`${r.flag} ${r.iso}`);
+  const pctss=results.map(r=>(sm[r.key]||{pcts:[]}).pcts);
+  let html=`<table class="corr-table"><thead><tr><th></th>${labels.map(l=>`<th>${l}</th>`).join('')}</tr></thead><tbody>`;
+  results.forEach((_,i)=>{
+    html+=`<tr><td style="color:var(--text2);text-align:left;font-weight:600;white-space:nowrap">${labels[i]}</td>`;
+    results.forEach((_,j)=>{
+      if(i===j){html+=`<td style="background:rgba(91,163,245,.15);color:var(--sky)">1.00</td>`;}
+      else{
+        const c=pearson(pctss[i],pctss[j]);
+        const intensity=Math.abs(c);
+        const bg=c>=0?`rgba(61,219,190,${intensity*.4})`:`rgba(240,112,112,${intensity*.4})`;
+        const clr=c>=0?'var(--teal)':'var(--rose)';
+        html+=`<td style="background:${bg};color:${clr}">${c.toFixed(2)}</td>`;
+      }
+    });
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  cont.innerHTML=html;
+}
+
+/* Ranking */
+function renderRankingStats(sm) {
+  const all=results.map(r=>({...r,...(sm[r.key]||{})})).filter(r=>r.vals);
+  const fill=(tbId,arr,cols)=>{
+    const tb=document.querySelector(`#${tbId} tbody`);
+    if(!tb) return;
+    tb.innerHTML=arr.map((r,i)=>`<tr class="rank-${i+1}">
+      <td><span class="rank-num">${i+1}</span></td>
+      ${cols.map(c=>`<td style="${c.style||''}" class="${c.cls?c.cls(r):''}">${c.fn(r)}</td>`).join('')}
+    </tr>`).join('');
+  };
+  const label=r=>`<span style="color:var(--text);font-weight:600">${r.flag} ${r.iso}</span><br><span style="font-size:9px;color:var(--text3)">${r.indName.slice(0,14)}</span>`;
+  const byGrowth=[...all].sort((a,b)=>b.avgGrowth-a.avgGrowth);
+  fill('rankGrowth',byGrowth,[
+    {fn:label},
+    {fn:r=>(r.avgGrowth>=0?'+':'')+r.avgGrowth.toFixed(2)+'%',cls:r=>r.avgGrowth>=0?'up':'dn'},
+    {fn:r=>fmtNum(r.last)},
+  ]);
+  const byVol=[...all].sort((a,b)=>a.volGrowth-b.volGrowth);
+  fill('rankVol',byVol,[
+    {fn:label},
+    {fn:r=>r.volGrowth.toFixed(2)+'%'},
+    {fn:r=>r.cv.toFixed(1)+'%'},
+  ]);
+  const byLast=[...all].sort((a,b)=>Math.abs(b.last)-Math.abs(a.last));
+  fill('rankLast',byLast,[
+    {fn:label},
+    {fn:r=>fmtNum(r.last)},
+    {fn:r=>{const obs=r.obs; return obs[obs.length-1]?.date||'—';}},
+  ]);
+  const byRange=[...all].sort((a,b)=>b.range-a.range);
+  fill('rankRange',byRange,[
+    {fn:label},
+    {fn:r=>r.range.toFixed(1)+'%'},
+    {fn:r=>fmtNum(r.sigma)},
+  ]);
+}
+
+/* ═══ EXPORT (sin cambios) ═══ */
+function exportGroupCSV(indId) {
+  const series=results.filter(r=>r.indId===indId);
+  const allYears=[...new Set(series.flatMap(s=>s.obs.map(o=>o.date)))].sort();
+  const header=['year',...series.map(s=>s.iso)].join(',');
+  const rows=allYears.map(yr=>{const vals=series.map(s=>{const o=s.obs.find(x=>x.date===yr);return o?o.value:'';});return[yr,...vals].join(',');});
+  downloadCSV(header+'\n'+rows.join('\n'),`WB_${indId}_${yearStart}-${yearEnd}.csv`);
+  toast(`${indId}.csv descargado`,'teal');
+}
+function exportAll() {
+  if(!results.length){toast('Sin datos para exportar','rose');return;}
+  const lines=['indicator,country,iso,year,value'];
+  results.forEach(r=>r.obs.forEach(o=>{lines.push(`"${r.indId}","${r.country}","${r.iso}","${o.date}","${o.value}"`)}));
+  downloadCSV(lines.join('\n'),`WorldBank_${yearStart}-${yearEnd}.csv`);
+  toast(`Exportado: ${results.length} series`,'teal');
+}
+function downloadCSV(content,filename) {
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(content);
+  a.download=filename; a.click();
+}
+function clearAll() {
+  Object.values(charts).forEach(c=>c.destroy());
+  Object.values(statsCharts).forEach(c=>{try{c.destroy()}catch(e){}});
+  charts={}; statsCharts={}; results=[];
+  renderResults();
+  toast('Resultados limpiados','teal');
+}
+
+/* ═══ UTILS ═══ */
+function fmtNum(v) {
+  if(v===null||v===undefined||isNaN(v)) return '—';
+  const abs=Math.abs(v);
+  if(abs>=1e12) return (v/1e12).toFixed(2)+'T';
+  if(abs>=1e9)  return (v/1e9).toFixed(2)+'B';
+  if(abs>=1e6)  return (v/1e6).toFixed(2)+'M';
+  if(abs>=1e3)  return v.toLocaleString('en',{maximumFractionDigits:1});
+  return v.toFixed(2);
+}
+function setStatus(msg){document.getElementById('statusMsg').textContent=msg;}
+function showLoader(show){document.getElementById('loadingBar').classList.toggle('show',show);}
+let toastTimer;
+function toast(msg,type) {
+  const el=document.getElementById('toast');
+  const colors={teal:'var(--teal)',gold:'var(--gold)',rose:'var(--rose)'};
+  el.innerHTML=`<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${colors[type]||'var(--text)'};flex-shrink:0"></span> ${msg}`;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),3500);
+}
+</script>
+</body>
+</html>
